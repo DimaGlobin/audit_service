@@ -1,0 +1,19 @@
+server:
+  host: localhost
+  port: 8080
+  read_timeout: 5s
+  write_timeout: 10s
+
+database:
+  host: localhost
+  port: 5432
+  name: audit_service
+  user: postgres
+  password: postgres
+  sslmode: disable
+  max_connections: 25
+  max_idle_connections: 5
+
+logging:
+  level: info
+  format: json

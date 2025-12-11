@@ -1,0 +1,556 @@
+openapi: 3.0.3
+info:
+  title: Audit Service API
+  description: |
+    Сервис аудита для сбора и хранения событий в распределенной системе.
+    
+    Сервис предоставляет REST API для добавления событий и их последующего поиска по различным критериям.
+  version: 1.0.0
+  contact:
+    name: Audit Service Team
+    email: support@auditservice.example.com
+
+servers:
+  - url: http://localhost:8080
+    description: Development server
+
+tags:
+  - name: events
+    description: Audit event operations
+  - name: monitoring
+    description: Service monitoring and health endpoints
+
+paths:
+  /stats:
+    get:
+      tags:
+        - monitoring
+      summary: Get service statistics
+      description: Returns service information including version, uptime, and request statistics
+      operationId: getStats
+      responses:
+        '200':
+          description: Service statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+
+  /health:
+    get:
+      tags:
+        - monitoring
+      summary: Health check
+      description: Simple health check endpoint
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "OK"
+
+  /live:
+    get:
+      tags:
+        - monitoring
+      summary: Liveness probe
+      description: Kubernetes liveness probe endpoint
+      operationId: liveness
+      responses:
+        '200':
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+
+  /ready:
+    get:
+      tags:
+        - monitoring
+      summary: Readiness probe
+      description: Kubernetes readiness probe endpoint
+      operationId: readiness
+      responses:
+        '200':
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+
+  /metrics:
+    get:
+      tags:
+        - monitoring
+      summary: Prometheus metrics
+      description: Prometheus metrics endpoint
+      operationId: metrics
+      responses:
+        '200':
+          description: Prometheus metrics
+          content:
+            text/plain:
+              schema:
+                type: string
+
+
+  /audit/event:
+    post:
+      tags:
+        - events
+      summary: Create audit event
+      description: Creates a new audit event in the system
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+            examples:
+              createEvent:
+                summary: Document creation
+                value:
+                  timestamp: "2025-11-29T10:30:45.123456"
+                  user: "user123"
+                  event_type: "CREATE"
+                  server_address: "192.168.1.10:8080"
+                  info:
+                    resource_type: "document"
+                    resource_id: "doc-456"
+                    data:
+                      title: "New Document"
+                      author: "user123"
+              updateEvent:
+                summary: Document update
+                value:
+                  timestamp: "2025-11-29T11:15:22.456789"
+                  user: "user123"
+                  event_type: "UPDATE"
+                  server_address: "192.168.1.10:8080"
+                  info:
+                    resource_type: "document"
+                    resource_id: "doc-456"
+                    changes:
+                      - field: "title"
+                        old_value: "New Document"
+                        new_value: "Updated Document"
+              loginEvent:
+                summary: Successful login
+                value:
+                  timestamp: "2025-11-29T09:00:00.000000"
+                  user: "user123"
+                  event_type: "LOGIN"
+                  server_address: "192.168.1.10:8080"
+                  info:
+                    success: true
+                    login: "user123"
+                    ip_address: "203.0.113.42"
+      responses:
+        '201':
+          description: Event successfully created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "success"
+                  event_id:
+                    type: string
+                    example: "evt-789"
+        '400':
+          description: Invalid request data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /audit/event/{id}:
+    get:
+      tags:
+        - events
+      summary: Get event by ID
+      description: Retrieve a specific audit event by its unique identifier
+      operationId: getEventById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Unique event identifier
+          schema:
+            type: string
+            example: "evt-789"
+      responses:
+        '200':
+          description: Event found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventWithId'
+              example:
+                event_id: "evt-789"
+                timestamp: "2025-11-29T10:30:45.123456"
+                user: "user123"
+                event_type: "CREATE"
+                server_address: "192.168.1.10:8080"
+                info:
+                  resource_type: "document"
+                  resource_id: "doc-456"
+                  data:
+                    title: "New Document"
+                    author: "user123"
+        '404':
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                status: "error"
+                message: "Event not found"
+                details: "Event with ID 'evt-789' does not exist"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /audit/events:
+    get:
+      tags:
+        - events
+      summary: Query audit events
+      description: Retrieve audit events with filtering and pagination
+      operationId: queryEvents
+      parameters:
+        - name: ts_start
+          in: query
+          description: Start of time interval (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+            example: "2025-11-29T00:00:00"
+        - name: ts_end
+          in: query
+          description: End of time interval (ISO 8601)
+          schema:
+            type: string
+            format: date-time
+            example: "2025-11-29T23:59:59"
+        - name: ts
+          in: query
+          description: Exact timestamp (cannot be used with ts_start/ts_end)
+          schema:
+            type: string
+            format: date-time
+            example: "2025-11-29T10:30:45"
+        - name: user
+          in: query
+          description: Filter by user (comma-separated values)
+          schema:
+            type: string
+            example: "user123,user456"
+        - name: event_type
+          in: query
+          description: Filter by event type (comma-separated values)
+          schema:
+            type: string
+            enum: [CREATE, UPDATE, DELETE, LOGIN, LOGOUT]
+            example: "CREATE,UPDATE"
+        - name: server_address
+          in: query
+          description: Filter by server address (comma-separated values)
+          schema:
+            type: string
+            example: "192.168.1.10:8080"
+        - name: resource_type
+          in: query
+          description: Filter by resource type from info field
+          schema:
+            type: string
+            example: "document"
+        - name: resource_id
+          in: query
+          description: Filter by resource ID from info field
+          schema:
+            type: string
+            example: "doc-456"
+        - name: limit
+          in: query
+          description: Maximum number of results per page
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 1000
+            example: 50
+        - name: page
+          in: query
+          description: Page number (starts from 1)
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+            example: 1
+      responses:
+        '200':
+          description: Successful query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueryResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Event:
+      type: object
+      required:
+        - timestamp
+        - user
+        - event_type
+        - server_address
+        - info
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: Event timestamp in ISO 8601 format
+          example: "2025-11-29T10:30:45.123456"
+        user:
+          type: string
+          description: User identifier
+          example: "user123"
+        event_type:
+          type: string
+          enum: [CREATE, UPDATE, DELETE, LOGIN, LOGOUT]
+          description: Event type
+          example: "CREATE"
+        server_address:
+          type: string
+          description: Source server address
+          example: "192.168.1.10:8080"
+        info:
+          type: object
+          description: Event information (structure depends on event type)
+          additionalProperties: true
+
+    EventWithId:
+      allOf:
+        - type: object
+          properties:
+            event_id:
+              type: string
+              description: Unique event identifier
+              example: "evt-789"
+        - $ref: '#/components/schemas/Event'
+
+    QueryResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of events found
+          example: 42
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        limit:
+          type: integer
+          description: Number of results per page
+          example: 50
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventWithId'
+
+    Error:
+      type: object
+      properties:
+        status:
+          type: string
+          example: "error"
+        message:
+          type: string
+          example: "Invalid request parameters"
+        details:
+          type: string
+          example: "Field 'timestamp' is required"
+
+    Stats:
+      type: object
+      description: Service statistics
+      properties:
+        version:
+          type: string
+          description: Service version
+          example: "1.0.0"
+        uptime:
+          type: string
+          description: Service uptime in human readable format
+          example: "2h30m15s"
+        uptime_seconds:
+          type: number
+          description: Service uptime in seconds
+          example: 9015.5
+        start_time:
+          type: string
+          format: date-time
+          description: Service start time
+          example: "2025-11-29T10:00:00Z"
+        total_requests:
+          type: integer
+          description: Total number of requests processed
+          example: 1500
+        status_codes:
+          type: object
+          description: Request counts by HTTP status code
+          additionalProperties:
+            type: integer
+          example:
+            "200": 1400
+            "201": 50
+            "400": 30
+            "500": 20
+
+    # Info structure examples for different event types
+    CreateInfo:
+      type: object
+      description: Info structure for CREATE event
+      required:
+        - resource_type
+        - resource_id
+        - data
+      properties:
+        resource_type:
+          type: string
+          description: Type of resource
+          example: "document"
+        resource_id:
+          type: string
+          description: Resource identifier
+          example: "doc-456"
+        data:
+          type: object
+          description: Created resource data
+          additionalProperties: true
+
+    UpdateInfo:
+      type: object
+      description: Info structure for UPDATE event
+      required:
+        - resource_type
+        - resource_id
+        - changes
+      properties:
+        resource_type:
+          type: string
+          description: Type of resource
+          example: "document"
+        resource_id:
+          type: string
+          description: Resource identifier
+          example: "doc-456"
+        changes:
+          type: array
+          description: Array of changes
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Field name
+              old_value:
+                description: Old value
+              new_value:
+                description: New value
+
+    DeleteInfo:
+      type: object
+      description: Info structure for DELETE event
+      required:
+        - resource_type
+        - resource_id
+      properties:
+        resource_type:
+          type: string
+          description: Type of resource
+          example: "document"
+        resource_id:
+          type: string
+          description: Resource identifier
+          example: "doc-456"
+        reason:
+          type: string
+          description: Deletion reason
+          example: "User requested deletion"
+
+    LoginInfo:
+      type: object
+      description: Info structure for LOGIN event
+      required:
+        - success
+        - login
+        - ip_address
+      properties:
+        success:
+          type: boolean
+          description: Login success status
+          example: true
+        login:
+          type: string
+          description: User login
+          example: "user123"
+        ip_address:
+          type: string
+          description: Client IP address
+          example: "203.0.113.42"
+
+    LogoutInfo:
+      type: object
+      description: Info structure for LOGOUT event
+      required:
+        - session_id
+        - session_duration
+      properties:
+        session_id:
+          type: string
+          description: Session identifier
+          example: "sess-123"
+        session_duration:
+          type: number
+          description: Session duration in seconds
+          example: 3600

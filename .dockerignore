@@ -1,0 +1,47 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Build artifacts
+bin/
+dist/
+tmp/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+*.test
+*.out
+coverage.html
+
+# Documentation (not needed in image)
+*.md
+!README.md
+
+# CI/CD
+.github/
+
+# Development
+.air.toml
+Dockerfile.dev
+docker-compose.yaml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local configs
+config/local.yaml
+*.env
+.env.local
+
+
